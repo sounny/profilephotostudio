@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile Photo Studio — all in your browser</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<style>
+  :root{
+    --bg: #0b0c0f;
+    --panel: #11131a;
+    --panel-2: #171a22;
+    --text: #e9edf1;
+    --muted: #9aa6b2;
+    --brand: #3a86ff;
+    --ok: #2ecc71;
+    --warn: #e67e22;
+    --danger: #e74c3c;
+    --border: #222735;
+    --focus: #8ab4ff;
+    --radius: 12px;
+    --gap: 14px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --panel-2: #ffffff;
+      --text: #0b0c0f;
+      --muted: #536174;
+      --border: #e6eaf0;
+      --brand: #2758ff;
+      --focus: #2758ff;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font:16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji";
+    background:var(--bg);
+    color:var(--text);
+  }
+  header{
+    padding:18px 20px;
+    border-bottom:1px solid var(--border);
+    background:var(--panel);
+    position:sticky; top:0; z-index:10;
+  }
+  header h1{
+    margin:0;
+    font-size:18px;
+    letter-spacing:.2px;
+  }
+  main{
+    display:grid;
+    grid-template-columns: 360px 1fr;
+    gap:var(--gap);
+    padding:var(--gap);
+  }
+  @media (max-width: 1000px){
+    main{grid-template-columns:1fr}
+  }
+
+  /* Controls panel */
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:16px;
+  }
+  .group{margin-bottom:16px}
+  .group:last-child{margin-bottom:0}
+  .label{
+    font-size:13px; color:var(--muted); margin-bottom:8px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  input[type="file"]{display:none}
+  .dropzone{
+    border:1.5px dashed var(--border);
+    border-radius:var(--radius);
+    padding:18px;
+    text-align:center;
+    cursor:pointer;
+    background:var(--panel-2);
+    color:var(--muted);
+  }
+  .dropzone:hover{border-color:var(--brand); color:var(--text)}
+  select, input[type="number"], input[type="text"]{
+    width:100%;
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text);
+    outline:none;
+  }
+  select:focus, input:focus{border-color:var(--focus); box-shadow:0 0 0 3px color-mix(in oklab, var(--focus) 30%, transparent)}
+  .btn{
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text);
+    padding:10px 12px;
+    border-radius:10px;
+    cursor:pointer;
+    user-select:none;
+  }
+  .btn[aria-pressed="true"], .btn.primary{
+    border-color:color-mix(in oklab, var(--brand) 60%, var(--border));
+    background:color-mix(in oklab, var(--brand) 14%, var(--panel-2));
+  }
+  .btn:focus{outline:2px solid var(--focus); outline-offset:2px}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  .btn.small{padding:8px 10px; font-size:14px}
+  .range{
+    width:100%;
+    accent-color:var(--brand);
+  }
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .grid-3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px}
+  .switch{
+    display:inline-flex; align-items:center; gap:8px; cursor:pointer;
+    user-select:none;
+  }
+  .switch input{appearance:none; width:36px; height:22px; border-radius:20px; border:1px solid var(--border); background:var(--panel-2); position:relative; outline:none}
+  .switch input:checked{background:color-mix(in oklab, var(--brand) 35%, var(--panel-2))}
+  .switch input::after{
+    content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+    background:#fff; transition:left .15s ease;
+  }
+  .switch input:checked::after{left:18px}
+  .hint{font-size:12px; color:var(--muted)}
+  .kbd{
+    font:12px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    padding:2px 6px; border-radius:6px;
+  }
+
+  /* Preview side */
+  .stage{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:16px;
+    display:grid;
+    gap:12px;
+    height:min(88vh, 100%);
+  }
+  .canvas-wrap{
+    position:relative;
+    width:100%;
+    aspect-ratio: 1 / 1; /* will update via JS for chosen aspect */
+    border-radius:12px;
+    overflow:hidden;
+    border:1px solid var(--border);
+    background:
+      conic-gradient(from 90deg at 1px 1px, #0000 90deg, #0001 0) 0 0 / 16px 16px,
+      conic-gradient(from 90deg at 1px 1px, #0000 90deg, #0003 0) 8px 8px / 16px 16px,
+      var(--panel-2);
+  }
+  canvas{width:100%; height:100%; display:block}
+  .overlay-tip{
+    position:absolute; inset:auto 8px 8px 8px; pointer-events:none;
+    font-size:12px; color:var(--muted); text-align:center;
+    text-shadow:0 1px 0 rgba(0,0,0,.2);
+  }
+  .bar{
+    display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  }
+  .bar .left, .bar .right{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .grow{flex:1}
+
+  details.help{
+    border:1px dashed var(--border);
+    border-radius:10px;
+    padding:10px 12px;
+  }
+  details.help summary{cursor:pointer; font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>Profile Photo Studio</h1>
+</header>
+
+<main>
+  <!-- Controls -->
+  <section class="card" aria-label="Controls">
+    <div class="group">
+      <label for="file" class="label">1. Add a photo</label>
+      <label class="dropzone" id="dropzone" for="file" tabindex="0" aria-label="Upload image. Press Enter to choose a file.">
+        Click to choose or drop an image here
+        <input id="file" type="file" accept="image/*">
+      </label>
+      <div class="hint">Large files work. All edits stay on your device.</div>
+    </div>
+
+    <div class="group grid-2">
+      <div>
+        <div class="label">2. Shape</div>
+        <div class="row">
+          <button class="btn grow" id="shape-square" aria-pressed="true">Square</button>
+          <button class="btn grow" id="shape-circle" aria-pressed="false">Circle</button>
+        </div>
+      </div>
+      <div>
+        <label class="label" for="aspect">Aspect ratio</label>
+        <select id="aspect" aria-label="Aspect ratio">
+          <option value="1:1">1:1</option>
+          <option value="4:5">4:5</option>
+          <option value="5:4">5:4</option>
+          <option value="2:3">2:3</option>
+          <option value="3:2">3:2</option>
+          <option value="16:9">16:9</option>
+          <option value="9:16">9:16</option>
+        </select>
+        <div class="hint">Circle uses a 1:1 square export.</div>
+      </div>
+    </div>
+
+    <div class="group">
+      <label class="label" for="preset">Profiles</label>
+      <select id="preset" aria-label="Platform presets">
+        <option value="">Choose a preset…</option>
+        <option value="linkedin">LinkedIn — circle 1:1 — 800px</option>
+        <option value="google">Google Account — circle 1:1 — 800px</option>
+        <option value="academia">Academia — square 1:1 — 800px</option>
+        <option value="researchgate">ResearchGate — square 1:1 — 800px</option>
+        <option value="orcid">ORCID — circle 1:1 — 600px</option>
+        <option value="github">GitHub — circle 1:1 — 800px</option>
+        <option value="jobboard">Job board — square 1:1 — 800px</option>
+      </select>
+      <div class="hint">Sizes vary by site. These presets use safe square sizes.</div>
+    </div>
+
+    <div class="group">
+      <div class="label">
+        3. Adjust view
+        <span class="hint">Drag to move. Use wheel to zoom.</span>
+      </div>
+      <input id="zoom" class="range" type="range" min="1" max="3" step="0.001" value="1" aria-label="Zoom">
+      <div class="row">
+        <button class="btn small" id="fit">Fit</button>
+        <button class="btn small" id="fill">Fill</button>
+        <button class="btn small" id="center">Center</button>
+        <span class="grow"></span>
+        <button class="btn small" id="rotL" aria-label="Rotate left 90 degrees">↺ 90°</button>
+        <button class="btn small" id="rotR" aria-label="Rotate right 90 degrees">↻ 90°</button>
+        <button class="btn small" id="reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="group grid-2">
+      <div>
+        <label class="label" for="size">Export width (px)</label>
+        <input id="size" type="number" min="128" max="4096" step="1" value="800" aria-label="Export width in pixels">
+        <div class="hint">Height follows the aspect.</div>
+      </div>
+      <div>
+        <div class="label">Filter</div>
+        <label class="switch"><input id="bw" type="checkbox" aria-label="Black and white"><span>Black and white</span></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="label">Background</div>
+      <div class="row">
+        <label class="switch"><input id="transparent" type="checkbox" checked aria-label="Transparent background"><span>Transparent</span></label>
+        <input id="bgcolor" type="color" value="#ffffff" disabled aria-label="Background color">
+        <div class="hint">Circle with clear corners works well on most sites.</div>
+      </div>
+    </div>
+
+    <details class="help">
+      <summary>Tips</summary>
+      <div class="hint" style="margin-top:8px">
+        Use mouse or touch to move the photo. Wheel or pinch to zoom. Keys: <span class="kbd">←</span> <span class="kbd">→</span> <span class="kbd">↑</span> <span class="kbd">↓</span> to nudge. <span class="kbd">+</span>/<span class="kbd">-</span> to zoom. <span class="kbd">0</span> to reset.
+      </div>
+    </details>
+  </section>
+
+  <!-- Stage / Preview -->
+  <section class="stage" aria-label="Preview and export">
+    <div class="bar">
+      <div class="left">
+        <strong>Live preview</strong>
+        <span class="hint" id="sizeOut">Output: 800 × 800 px</span>
+      </div>
+      <div class="right">
+        <button class="btn primary" id="download" disabled>Download PNG</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap" aria-live="polite">
+      <canvas id="preview" role="img" aria-label="Preview canvas"></canvas>
+      <div class="overlay-tip" id="overlayTip">Add a photo to start</div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ============================================================
+   Profile Photo Studio — Single-file, no libraries
+   Features:
+   - Upload (click or drop), pan, zoom, rotate
+   - Square or circle crop, many aspect ratios
+   - Platform presets
+   - Black and white filter
+   - Transparent or color background
+   - PNG export
+   Accessibility:
+   - Keyboard: arrows move, +/- zoom, 0 reset
+   - Clear focus states, labels, ARIA text
+   ============================================================ */
+
+const el = {
+  file: document.getElementById('file'),
+  dropzone: document.getElementById('dropzone'),
+  preset: document.getElementById('preset'),
+  shapeSquare: document.getElementById('shape-square'),
+  shapeCircle: document.getElementById('shape-circle'),
+  aspect: document.getElementById('aspect'),
+  zoom: document.getElementById('zoom'),
+  fit: document.getElementById('fit'),
+  fill: document.getElementById('fill'),
+  center: document.getElementById('center'),
+  reset: document.getElementById('reset'),
+  rotL: document.getElementById('rotL'),
+  rotR: document.getElementById('rotR'),
+  size: document.getElementById('size'),
+  bw: document.getElementById('bw'),
+  transparent: document.getElementById('transparent'),
+  bgcolor: document.getElementById('bgcolor'),
+  download: document.getElementById('download'),
+  sizeOut: document.getElementById('sizeOut'),
+  canvasWrap: document.getElementById('canvasWrap'),
+  preview: document.getElementById('preview'),
+  overlayTip: document.getElementById('overlayTip')
+};
+
+const ctx = el.preview.getContext('2d', { willReadFrequently: false });
+const DPR = Math.max(1, window.devicePixelRatio || 1);
+
+const PRESETS = {
+  linkedin:     { shape:'circle', aspect:'1:1', size:800 },
+  google:       { shape:'circle', aspect:'1:1', size:800 },
+  academia:     { shape:'square', aspect:'1:1', size:800 },
+  researchgate: { shape:'square', aspect:'1:1', size:800 },
+  orcid:        { shape:'circle', aspect:'1:1', size:600 },
+  github:       { shape:'circle', aspect:'1:1', size:800 },
+  jobboard:     { shape:'square', aspect:'1:1', size:800 }
+};
+
+const state = {
+  img: null,            // ImageBitmap or HTMLImageElement
+  imgW: 0, imgH: 0,     // natural size
+  angle: 0,             // 0, 90, 180, 270
+  scale: 1,             // current scale
+  minScale: 1,          // cover scale
+  offsetX: 0, offsetY: 0, // pan offset (canvas pixels)
+  dragging: false,
+  lastX: 0, lastY: 0,
+  shape: 'square',      // 'square' | 'circle'
+  aspect: 1,            // width / height
+  exportW: 800,         // px
+  bw: false,            // grayscale
+  transparent: true,
+  bgColor: '#ffffff',
+  loaded: false
+};
+
+/* -------------- Helpers */
+function parseAspect(str){
+  const [w,h] = str.split(':').map(Number);
+  return (w && h) ? (w / h) : 1;
+}
+function rotatedDims(angle, w, h){
+  return (angle % 180 === 0) ? {w, h} : {w: h, h: w};
+}
+function setPressed(btnA, btnB, aIsOn){
+  btnA.setAttribute('aria-pressed', aIsOn ? 'true' : 'false');
+  btnB.setAttribute('aria-pressed', aIsOn ? 'false' : 'true');
+}
+function clamp(val, min, max){ return Math.max(min, Math.min(max, val)); }
+
+/* -------------- Layout */
+function setWrapAspect(){
+  // Update visual preview box aspect to match selection (circle uses 1:1)
+  const a = (state.shape === 'circle') ? 1 : state.aspect;
+  el.canvasWrap.style.aspectRatio = `${a} / 1`;
+  // Trigger a draw
+  render();
+}
+window.addEventListener('resize', () => {
+  render();
+});
+
+/* -------------- Image load */
+async function loadFile(file){
+  const blobURL = URL.createObjectURL(file);
+  // Use ImageBitmap if possible for speed
+  let img;
+  try{
+    img = await createImageBitmap(file);
+  }catch(_){
+    img = new Image();
+    img.src = blobURL;
+    await img.decode();
+  }
+  state.img = img;
+  state.imgW = img.width;
+  state.imgH = img.height;
+  state.angle = 0;
+  state.offsetX = 0; state.offsetY = 0;
+  fitFill('fill');
+  state.loaded = true;
+  el.download.disabled = false;
+  el.overlayTip.textContent = 'Drag to move. Wheel to zoom.';
+  render();
+  URL.revokeObjectURL(blobURL);
+}
+
+/* -------------- Fit / Fill / Center */
+function coverScale(canvasW, canvasH){
+  const {w: rw, h: rh} = rotatedDims(state.angle, state.imgW, state.imgH);
+  return Math.max(canvasW / rw, canvasH / rh);
+}
+function containScale(canvasW, canvasH){
+  const {w: rw, h: rh} = rotatedDims(state.angle, state.imgW, state.imgH);
+  return Math.min(canvasW / rw, canvasH / rh);
+}
+function fitFill(mode){
+  const {cw, ch} = canvasSizeCSS();
+  if(!state.img) return;
+  if(mode === 'fill'){
+    state.minScale = coverScale(cw, ch);
+    state.scale = state.minScale;
+  }else if(mode === 'fit'){
+    const s = containScale(cw, ch);
+    state.minScale = Math.min(s, coverScale(cw, ch)); // keep minScale as cover
+    state.scale = s;
+  }
+  clampOffsets();
+  syncZoomUI();
+  render();
+}
+function centerImage(){
+  state.offsetX = 0; state.offsetY = 0;
+  clampOffsets();
+  render();
+}
+function resetAll(){
+  state.angle = 0;
+  centerImage();
+  fitFill('fill');
+}
+
+/* -------------- Zoom + Pan */
+function canvasSizeCSS(){
+  const rect = el.canvasWrap.getBoundingClientRect();
+  // The .canvas-wrap uses aspect-ratio; width is known, height follows
+  return { cw: rect.width, ch: rect.height };
+}
+function clampOffsets(){
+  if(!state.img) return;
+  const {cw, ch} = canvasSizeCSS();
+  const {w: rw, h: rh} = rotatedDims(state.angle, state.imgW, state.imgH);
+  const sw = state.scale * rw;
+  const sh = state.scale * rh;
+  const maxX = Math.max(0, (sw - cw) / 2);
+  const maxY = Math.max(0, (sh - ch) / 2);
+  state.offsetX = clamp(state.offsetX, -maxX, maxX);
+  state.offsetY = clamp(state.offsetY, -maxY, maxY);
+}
+function setScale(s, clampToMin=true){
+  if(!state.img) return;
+  const {cw, ch} = canvasSizeCSS();
+  const minS = coverScale(cw, ch);
+  state.minScale = minS;
+  const maxS = Math.max(minS * 10, minS + 1); // allow deep zoom
+  const newS = clamp(s, clampToMin ? minS : (minS*0.2), maxS);
+  state.scale = newS;
+  clampOffsets();
+  syncZoomUI();
+  render();
+}
+function syncZoomUI(){
+  el.zoom.min = (state.minScale || 1).toFixed(3);
+  el.zoom.max = (state.minScale * 5 || 5).toFixed(3);
+  el.zoom.value = state.scale.toFixed(3);
+}
+
+/* -------------- Drawing */
+function render(){
+  // Size the backing canvas to device pixels for sharp preview
+  const {cw, ch} = canvasSizeCSS();
+  const width = Math.max(1, Math.round(cw * DPR));
+  const height = Math.max(1, Math.round(ch * DPR));
+  if(el.preview.width !== width || el.preview.height !== height){
+    el.preview.width = width;
+    el.preview.height = height;
+  }
+  ctx.save();
+  ctx.clearRect(0,0,width,height);
+
+  // Optional background
+  if(!state.transparent){
+    ctx.fillStyle = state.bgColor;
+    ctx.fillRect(0,0,width,height);
+  } // else leave transparent to show checkerboard
+
+  // Mask for circle
+  if(state.shape === 'circle'){
+    const r = Math.min(width, height) / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(width/2, height/2, r, 0, Math.PI*2);
+    ctx.closePath();
+    ctx.clip();
+  }
+
+  // Draw image
+  if(state.img){
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.filter = state.bw ? 'grayscale(100%)' : 'none';
+
+    ctx.translate(width/2 + state.offsetX*DPR, height/2 + state.offsetY*DPR);
+    ctx.rotate(state.angle * Math.PI / 180);
+    const s = state.scale * DPR;
+    ctx.scale(s, s);
+    ctx.drawImage(state.img, -state.imgW/2, -state.imgH/2);
+  }
+
+  // Restore after circle clip
+  if(state.shape === 'circle'){
+    ctx.restore();
+  }
+
+  // Outline of crop
+  ctx.filter = 'none';
+  ctx.lineWidth = 2 * DPR;
+  ctx.strokeStyle = 'rgba(255,255,255,.9)';
+  if(state.shape === 'circle'){
+    const r = Math.min(width, height) / 2 - 1*DPR;
+    ctx.beginPath();
+    ctx.arc(width/2, height/2, r, 0, Math.PI*2);
+    ctx.stroke();
+  }else{
+    ctx.strokeRect(1*DPR, 1*DPR, width-2*DPR, height-2*DPR);
+  }
+
+  ctx.restore();
+
+  // Output size label
+  const outH = Math.round(state.exportW / ((state.shape==='circle') ? 1 : state.aspect));
+  el.sizeOut.textContent = `Output: ${state.exportW} × ${outH} px`;
+}
+function rotate(dir){
+  state.angle = (state.angle + (dir>0 ? 90 : -90) + 360) % 360;
+  fitFill('fill');
+}
+
+/* -------------- Export */
+function composeAndDownload(){
+  if(!state.img) return;
+  const aspect = (state.shape === 'circle') ? 1 : state.aspect;
+  const outW = clamp(Math.round(state.exportW), 64, 8192);
+  const outH = Math.max(1, Math.round(outW / aspect));
+
+  const c = document.createElement('canvas');
+  c.width = outW; c.height = outH;
+  const c2 = c.getContext('2d');
+
+  // Optional background
+  if(!state.transparent){
+    c2.fillStyle = state.bgColor;
+    c2.fillRect(0,0,outW,outH);
+  }
+
+  // Mask for circle
+  if(state.shape === 'circle'){
+    const r = Math.min(outW, outH) / 2;
+    c2.save();
+    c2.beginPath();
+    c2.arc(outW/2, outH/2, r, 0, Math.PI*2);
+    c2.closePath();
+    c2.clip();
+  }
+
+  // Draw image with the same transform that preview uses, scaled to export size
+  const {cw, ch} = canvasSizeCSS();
+  const scaleFactor = outW / cw; // map canvas units to export units
+
+  c2.imageSmoothingEnabled = true;
+  c2.imageSmoothingQuality = 'high';
+  c2.filter = state.bw ? 'grayscale(100%)' : 'none';
+
+  c2.translate(outW/2 + state.offsetX*scaleFactor, outH/2 + state.offsetY*scaleFactor);
+  c2.rotate(state.angle * Math.PI / 180);
+  c2.scale(state.scale*scaleFactor, state.scale*scaleFactor);
+  c2.drawImage(state.img, -state.imgW/2, -state.imgH/2);
+
+  if(state.shape === 'circle'){
+    c2.restore();
+  }
+
+  // Save
+  c.toBlob((blob) => {
+    if(!blob){ alert('Could not create PNG'); return; }
+    const a = document.createElement('a');
+    const nameShape = state.shape === 'circle' ? 'circle' : 'square';
+    a.download = `profile-${nameShape}-${outW}x${outH}.png`;
+    a.href = URL.createObjectURL(blob);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
+}
+
+/* -------------- Events: Upload */
+el.file.addEventListener('change', (e) => {
+  if(e.target.files && e.target.files[0]) loadFile(e.target.files[0]);
+});
+el.dropzone.addEventListener('click', () => el.file.click());
+el.dropzone.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter' || e.key === ' ') el.file.click();
+});
+['dragenter','dragover'].forEach(type => {
+  el.dropzone.addEventListener(type, (e) => {
+    e.preventDefault();
+    el.dropzone.style.borderColor = getComputedStyle(document.documentElement).getPropertyValue('--brand');
+  });
+});
+['dragleave','drop'].forEach(type => {
+  el.dropzone.addEventListener(type, (e) => {
+    e.preventDefault();
+    el.dropzone.style.borderColor = getComputedStyle(document.documentElement).getPropertyValue('--border');
+  });
+});
+el.dropzone.addEventListener('drop', (e) => {
+  const file = e.dataTransfer.files?.[0];
+  if(file) loadFile(file);
+});
+
+/* -------------- Events: Controls */
+el.shapeSquare.addEventListener('click', () => {
+  state.shape = 'square';
+  setPressed(el.shapeSquare, el.shapeCircle, true);
+  el.aspect.disabled = false;
+  setWrapAspect();
+});
+el.shapeCircle.addEventListener('click', () => {
+  state.shape = 'circle';
+  setPressed(el.shapeCircle, el.shapeSquare, true);
+  el.aspect.disabled = true;
+  setWrapAspect();
+});
+el.aspect.addEventListener('change', () => {
+  state.aspect = parseAspect(el.aspect.value);
+  setWrapAspect();
+});
+el.preset.addEventListener('change', () => {
+  const p = PRESETS[el.preset.value];
+  if(!p) return;
+  state.shape = p.shape;
+  setPressed(p.shape==='square' ? el.shapeSquare : el.shapeCircle,
+             p.shape==='square' ? el.shapeCircle : el.shapeSquare, true);
+  el.aspect.value = p.aspect;
+  el.aspect.disabled = (p.shape === 'circle');
+  state.aspect = parseAspect(p.aspect);
+  state.exportW = p.size;
+  el.size.value = p.size;
+  setWrapAspect();
+  fitFill('fill');
+});
+
+el.zoom.addEventListener('input', () => setScale(parseFloat(el.zoom.value)));
+el.fit.addEventListener('click', () => fitFill('fit'));
+el.fill.addEventListener('click', () => fitFill('fill'));
+el.center.addEventListener('click', () => { centerImage(); render(); });
+el.reset.addEventListener('click', () => resetAll());
+el.rotL.addEventListener('click', () => rotate(-1));
+el.rotR.addEventListener('click', () => rotate(1));
+
+el.size.addEventListener('input', () => {
+  const v = clamp(parseInt(el.size.value||'800',10), 64, 8192);
+  state.exportW = v;
+  render();
+});
+el.bw.addEventListener('change', () => { state.bw = el.bw.checked; render(); });
+el.transparent.addEventListener('change', () => {
+  state.transparent = el.transparent.checked;
+  el.bgcolor.disabled = state.transparent;
+  render();
+});
+el.bgcolor.addEventListener('input', () => { state.bgColor = el.bgcolor.value; render(); });
+
+el.download.addEventListener('click', () => composeAndDownload());
+
+/* -------------- Pointer on preview */
+el.preview.addEventListener('pointerdown', (e) => {
+  if(!state.img) return;
+  el.preview.setPointerCapture(e.pointerId);
+  state.dragging = true;
+  state.lastX = e.clientX;
+  state.lastY = e.clientY;
+});
+el.preview.addEventListener('pointermove', (e) => {
+  if(!state.dragging) return;
+  const dx = (e.clientX - state.lastX);
+  const dy = (e.clientY - state.lastY);
+  state.lastX = e.clientX;
+  state.lastY = e.clientY;
+  state.offsetX += dx;
+  state.offsetY += dy;
+  clampOffsets();
+  render();
+});
+el.preview.addEventListener('pointerup', () => { state.dragging = false; });
+el.preview.addEventListener('pointercancel', () => { state.dragging = false; });
+
+el.preview.addEventListener('wheel', (e) => {
+  if(!state.img) return;
+  e.preventDefault();
+  const delta = Math.sign(e.deltaY);
+  const factor = delta < 0 ? 1.08 : 0.925;
+  setScale(state.scale * factor);
+}, { passive:false });
+
+/* -------------- Keyboard */
+window.addEventListener('keydown', (e) => {
+  if(!state.img) return;
+  const step = 10;
+  if(e.key === 'ArrowLeft'){ state.offsetX -= step; }
+  else if(e.key === 'ArrowRight'){ state.offsetX += step; }
+  else if(e.key === 'ArrowUp'){ state.offsetY -= step; }
+  else if(e.key === 'ArrowDown'){ state.offsetY += step; }
+  else if(e.key === '+'){ setScale(state.scale*1.08); }
+  else if(e.key === '-'){ setScale(state.scale*0.925); }
+  else if(e.key === '0'){ resetAll(); }
+  clampOffsets();
+  render();
+});
+
+/* -------------- Init defaults */
+(function init(){
+  state.aspect = parseAspect(el.aspect.value);
+  setWrapAspect();
+  syncZoomUI();
+  render();
+})();
+</script>
+</body>
+</html>
