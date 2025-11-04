@@ -40,6 +40,9 @@
     font:16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji";
     background:var(--bg);
     color:var(--text);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
   }
   header{
     padding:18px 20px;
@@ -53,10 +56,13 @@
     letter-spacing:.2px;
   }
   main{
+    flex:1;
     display:grid;
-    grid-template-columns: 360px 1fr;
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
     gap:var(--gap);
     padding:var(--gap);
+    align-items:stretch;
+    min-height:0;
   }
   @media (max-width: 1000px){
     main{grid-template-columns:1fr}
@@ -68,6 +74,7 @@
     border:1px solid var(--border);
     border-radius:var(--radius);
     padding:16px;
+    align-self:start;
   }
   .group{margin-bottom:16px}
   .group:last-child{margin-bottom:0}
@@ -145,13 +152,16 @@
     border-radius:var(--radius);
     padding:16px;
     display:grid;
+    grid-template-rows:auto 1fr;
     gap:12px;
-    height:min(88vh, 100%);
+    height:100%;
+    min-height:0;
   }
   .canvas-wrap{
     position:relative;
     width:100%;
     aspect-ratio: 1 / 1; /* will update via JS for chosen aspect */
+    min-height:0;
     border-radius:12px;
     overflow:hidden;
     border:1px solid var(--border);
@@ -625,9 +635,11 @@ function composeAndDownload(){
 el.file.addEventListener('change', (e) => {
   if(e.target.files && e.target.files[0]) loadFile(e.target.files[0]);
 });
-el.dropzone.addEventListener('click', () => el.file.click());
 el.dropzone.addEventListener('keydown', (e) => {
-  if(e.key === 'Enter' || e.key === ' ') el.file.click();
+  if(e.key === 'Enter' || e.key === ' '){
+    e.preventDefault();
+    el.file.click();
+  }
 });
 ['dragenter','dragover'].forEach(type => {
   el.dropzone.addEventListener(type, (e) => {
